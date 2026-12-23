@@ -1,0 +1,31 @@
+name: build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find project
+        run: |
+          zip=$(ls -t *.zip 2>/dev/null | head -n 1 || true)
+          root="."
+          if [ -n "$zip" ]; then
+            mkdir -p mod
+            unzip -o "$zip" -d mod
+            root="mod"
+          fi
+          gradle_file=$(find "$root" -name build.gradle -not -path "*/.git/*" | head -n 1)
+          if [ -z "$gradle_file" ]; then echo "build.gradle not found"; exit 1; fi
+          echo "PROJECT=$(dirname "$gradle_file")" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.0
+      - run: gradle -p "$PROJECT" build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nexus-jar
+          path: ${{ env.PROJECT }}/build/libs/*.jar
